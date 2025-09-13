@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HemoDex: Enciclopedia Celular</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'VT323', monospace;
+            background-color: #333;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 0.5rem;
+        }
+        .pokedex-body {
+            background-color: #d14a4a;
+            border-radius: 20px;
+            padding: 1rem;
+            border: 4px solid #8b2a2a;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4), inset 0 0 15px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 1000px;
+            height: 95vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .pokedex-header-lights {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 1rem;
+            border-bottom: 3px solid #8b2a2a;
+            flex-shrink: 0;
+        }
+        .light {
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 8px rgba(255,255,255,0.7);
+        }
+        .light.blue {
+            width: 45px;
+            height: 45px;
+            background: radial-gradient(#8cb8ff, #386fde);
+        }
+        .light.red { width: 20px; height: 20px; background: radial-gradient(#ff8c8c, #de3838); }
+        .light.yellow { width: 20px; height: 20px; background: radial-gradient(#ffff8c, #dede38); }
+        .light.green { width: 20px; height: 20px; background: radial-gradient(#8cff8c, #38de38); }
+        
+        .screen {
+            background-color: #282c34;
+            border: 5px solid #1a1c20;
+            border-radius: 10px;
+            margin-top: 1rem;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.7);
+            flex-grow: 1;
+        }
+        #cellGrid, #gameView {
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #1a1c20; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 5px; border: 2px solid #1a1c20;}
+        ::-webkit-scrollbar-thumb:hover { background: #777; }
+
+        .cell-card {
+            background-color: #3a4049;
+            border: 2px solid #5a6069;
+            color: #e0e0e0;
+            transition: all 0.2s ease-in-out;
+        }
+        .cell-card:hover {
+            border-color: #a0a4ab;
+            background-color: #4a5059;
+            transform: translateY(-3px);
+        }
+        .modal-screen {
+            background-color: #282c34;
+            border: 5px solid #1a1c20;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.7);
+        }
+
+        #searchInput {
+            background-color: #3a4049;
+            border: 2px solid #5a6069;
+            color: #e0e0e0;
+            font-size: 1.25rem;
+        }
+        #searchInput::placeholder {
+            color: #999;
+        }
+        .filter-btn, .nav-btn {
+            font-size: 1rem;
+            border: 2px solid #5a6069;
+        }
+        .filter-btn.active, .nav-btn.active {
+            background-color: #8cff8c;
+            color: #1a1c20;
+            border-color: #38de38;
+        }
+        
+        .answer-btn {
+             background-color: #3a4049;
+             border: 2px solid #5a6069;
+             transition: all 0.2s ease;
+        }
+        .answer-btn:hover:not(:disabled) {
+            background-color: #4a5059;
+            border-color: #a0a4ab;
+        }
+        .answer-btn.correct {
+            background-color: #28a745;
+            border-color: #218838;
+            animation: pulse-green 0.5s;
+        }
+        .answer-btn.incorrect {
+            background-color: #dc3545;
+            border-color: #c82333;
+            animation: shake 0.5s;
+        }
+        .answer-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-5px); }
+          75% { transform: translateX(5px); }
+        }
+        @keyframes pulse-green {
+          0% { box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7); }
+          100% { box-shadow: 0 0 0 15px rgba(40, 167, 69, 0); }
+        }
+
+        /* Media Queries for Responsiveness */
+        @media (min-width: 640px) {
+            .pokedex-body {
+                padding: 20px;
+            }
+            .pokedex-header-lights {
+                gap: 15px;
+                padding-bottom: 20px;
+            }
+             .light.blue {
+                width: 60px;
+                height: 60px;
+            }
+            .light.red, .light.yellow, .light.green {
+                width: 25px;
+                height: 25px;
+            }
+            .screen {
+                padding: 1.5rem;
+            }
+            .filter-btn, .nav-btn {
+                font-size: 1.1rem;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="pokedex-body">
+        <!-- Decorative Pokedex lights -->
+        <div class="pokedex-header-lights">
+            <div class="light blue"></div>
+            <div class="light red"></div>
+            <div class="light yellow"></div>
+            <div class="light green"></div>
+        </div>
+        
+        <!-- Main Screen -->
+        <main class="screen">
+            <!-- Main Navigation -->
+            <div class="flex justify-center gap-4 mb-4 flex-shrink-0">
+                <button id="navDex" class="nav-btn active px-4 py-2 rounded-md transition">HemoDex</button>
+                <button id="navBattle" class="nav-btn bg-gray-700 text-gray-300 hover:bg-gray-600 px-4 py-2 rounded-md transition">HemoBattle</button>
+            </div>
+
+            <!-- HemoDex View -->
+            <div id="dexView">
+                <!-- Controls: Search and Filters -->
+                <div class="mb-4 p-2 bg-gray-900 rounded-lg flex-shrink-0">
+                    <div class="flex flex-col sm:flex-row gap-2 sm:gap-4">
+                        <div class="relative flex-grow">
+                            <input type="text" id="searchInput" placeholder="Buscar celula..." class="w-full p-2 pl-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400 transition">
+                        </div>
+                        <div id="filterButtons" class="flex flex-wrap gap-2 justify-center">
+                            <!-- Filter buttons are generated dynamically -->
+                        </div>
+                    </div>
+                </div>
+        
+                <!-- Cell Grid / List -->
+                <div id="cellGrid" class="pr-2">
+                    <!-- Cell cards or list items are generated dynamically -->
+                </div>
+            </div>
+
+            <!-- HemoBattle View -->
+            <div id="gameView" class="hidden text-center flex flex-col justify-around items-center">
+                <!-- Game content is generated dynamically -->
+            </div>
+            
+            <!-- Not Found Message -->
+            <div id="noResults" class="hidden text-center py-16 flex-grow flex items-center justify-center">
+                <p class="text-2xl text-yellow-300">>> No se encontraron celulas <<</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal for Cell Details -->
+    <div id="cellModal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50">
+        <!-- Modal content is generated dynamically -->
+    </div>
+
+
+    <script>
+        // --- CELL DATABASE ---
+        const cellData = [
+            {
+                id: 'N01',
+                name: 'Neutrófilo Segmentado',
+                lineage: 'Normal - Mieloide (Granulocito)',
+                image: 'data:image/png;base64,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',
+                morphology: {
+                    size: '12-15 um',
+                    nucleus: '2-5 lóbulos conectados por finos filamentos. Cromatina muy condensada.',
+                    cytoplasm: 'Rosa pálido, con abundantes granulaciones específicas (neutrófilas) de color violeta.'
+                },
+                func: 'Principal célula de la inmunidad innata. Fagocita y destruye bacterias y otros patógenos.',
+                refValues: '50-70% de leucocitos.',
+                clinicalSig: 'Aumento: Infecciones bacterianas, inflamación. Disminución: Quimioterapia, aplasia medular.'
+            },
+            {
+                id: 'N02',
+                name: 'Neutrófilo en Banda',
+                lineage: 'Normal - Mieloide (Granulocito)',
+                image: 'https://placehold.co/400x400/E1D4E9/6B4A8D?text=Banda',
+                morphology: {
+                    size: '12-15 um',
+                    nucleus: 'No segmentado, con forma de C o S. Cromatina condensada.',
+                    cytoplasm: 'Similar al segmentado, con gránulos finos color violeta.'
+                },
+                func: 'Neutrófilo inmaduro liberado en respuesta a una demanda aumentada.',
+                refValues: '0-5% de leucocitos.',
+                clinicalSig: 'Aumento ("desviación a la izquierda"): Infecciones bacterianas agudas, inflamación severa.'
+            },
+            {
+                id: 'L01',
+                name: 'Linfocito',
+                lineage: 'Normal - Linfoide',
+                image: 'https://placehold.co/400x400/D4E1E9/4A6B8D?text=Linfocito',
+                morphology: {
+                    size: '7-12 um',
+                    nucleus: 'Redondo, ocupa casi toda la célula. Cromatina densa.',
+                    cytoplasm: 'Escaso, de color azul claro, sin gránulos.'
+                },
+                func: 'Célula central de la inmunidad adaptativa (Linfocitos B y T).',
+                refValues: '20-40% de leucocitos.',
+                clinicalSig: 'Aumento: Infecciones virales, LLC. Disminución: Inmunodeficiencias (VIH).'
+            },
+            {
+                id: 'L02',
+                name: 'Célula Plasmática',
+                lineage: 'Normal - Linfoide',
+                image: 'https://placehold.co/400x400/D4C4E9/4A3A8D?text=Plasmocito',
+                morphology: {
+                    size: '10-20 um',
+                    nucleus: 'Excéntrico, redondo, con cromatina en "rueda de carro".',
+                    cytoplasm: 'Intensamente basófilo (azul oscuro) con un halo claro perinuclear (zona de Golgi).'
+                },
+                func: 'Linfocito B maduro cuya función es la síntesis y secreción de anticuerpos.',
+                refValues: 'No se encuentra en sangre periférica normal.',
+                clinicalSig: 'Presente en Mieloma Múltiple, Leucemia de Células Plasmáticas y algunas infecciones.'
+            },
+            {
+                id: 'M01',
+                name: 'Monocito',
+                lineage: 'Normal - Mieloide',
+                image: 'https://placehold.co/400x400/D4E9E1/4A8D6B?text=Monocito',
+                morphology: {
+                    size: '15-20 um (el más grande)',
+                    nucleus: 'Grande, arriñonado o en forma de herradura. Cromatina laxa.',
+                    cytoplasm: 'Abundante, gris azulado, a menudo con vacuolas.'
+                },
+                func: 'Precursor de los macrófagos. Fagocita patógenos y restos celulares.',
+                refValues: '2-10% de leucocitos.',
+                clinicalSig: 'Aumento: Infecciones crónicas (Tuberculosis), enfermedades autoinmunes.'
+            },
+            {
+                id: 'E01',
+                name: 'Eosinófilo',
+                lineage: 'Normal - Mieloide (Granulocito)',
+                image: 'https://placehold.co/400x400/E9D4D4/8D4A4A?text=Eosinofilo',
+                morphology: {
+                    size: '12-17 um',
+                    nucleus: 'Generalmente bilobulado.',
+                    cytoplasm: 'Relleno de grandes gránulos de color rojo-anaranjado.'
+                },
+                func: 'Defensa contra parásitos y modulación de reacciones alérgicas.',
+                refValues: '1-4% de leucocitos.',
+                clinicalSig: 'Aumento: Alergias, asma, infecciones parasitarias.'
+            },
+            {
+                id: 'B01',
+                name: 'Basófilo',
+                lineage: 'Normal - Mieloide (Granulocito)',
+                image: 'https://placehold.co/400x400/D4D4E9/4A4A8D?text=Basofilo',
+                morphology: {
+                    size: '10-14 um',
+                    nucleus: 'Segmentado, a menudo oculto por los gránulos.',
+                    cytoplasm: 'Lleno de grandes gránulos azul oscuro/púrpura.'
+                },
+                func: 'Participa en reacciones de hipersensibilidad (alergias). Libera histamina.',
+                refValues: '0-1% de leucocitos.',
+                clinicalSig: 'Aumento: Raro, puede verse en leucemia mieloide crónica (LMC).'
+            },
+            {
+                id: 'R01',
+                name: 'Eritrocito',
+                lineage: 'Normal - Eritroide',
+                image: 'https://placehold.co/400x400/FADBD8/E74C3C?text=Eritrocito',
+                morphology: {
+                    size: '7-8 um',
+                    nucleus: 'Anucleado.',
+                    cytoplasm: 'Disco bicóncavo de color rosa-rojo, con palidez central.'
+                },
+                func: 'Transporte de oxígeno gracias a la hemoglobina.',
+                refValues: '4.5-5.5 millones/uL.',
+                clinicalSig: 'Anomalías: Anemia (disminución), policitemia (aumento).'
+            },
+            {
+                id: 'R02',
+                name: 'Reticulocito',
+                lineage: 'Normal - Eritroide',
+                image: 'https://placehold.co/400x400/D6DBDF/5D6D7E?text=Reticulocito',
+                morphology: {
+                    size: '8-9 um',
+                    nucleus: 'Anucleado.',
+                    cytoplasm: 'Ligeramente más grande que un eritrocito maduro, con un tinte azulado (policromasia) en tinción de Wright debido a restos de ARN ribosómico.'
+                },
+                func: 'Eritrocito inmaduro recién liberado de la médula ósea. Indica eritropoyesis activa.',
+                refValues: '0.5-2.5% de los eritrocitos.',
+                clinicalSig: 'Aumento: Anemias hemolíticas, sangrado. Disminución: Anemia aplásica, crisis aplásicas.'
+            },
+            {
+                id: 'P01',
+                name: 'Plaqueta',
+                lineage: 'Normal - Megacariocítica',
+                image: 'https://placehold.co/400x400/E8DAEF/A569BD?text=Plaqueta',
+                morphology: {
+                    size: '2-4 um',
+                    nucleus: 'Anucleada (fragmentos de citoplasma).',
+                    cytoplasm: 'Pequeños fragmentos citoplasmáticos azul-púrpura.'
+                },
+                func: 'Esenciales para la hemostasia primaria (coagulación).',
+                refValues: '150,000-450,000/uL.',
+                clinicalSig: 'Disminución: Riesgo de sangrado. Aumento: Riesgo de trombosis.'
+            },
+            {
+                id: 'B02',
+                name: 'Mieloblasto',
+                lineage: 'Anormal - Mieloide (Blastos)',
+                image: 'https://placehold.co/400x400/D4E1E9/4A6B8D?text=Mieloblasto',
+                morphology: {
+                    size: '15-20 um',
+                    nucleus: 'Grande, redondo. Cromatina fina. Nucleolos prominentes.',
+                    cytoplasm: 'Escaso, basófilo (azul), sin gránulos. Pueden presentar bastones de Auer.'
+                },
+                func: 'Precursor inmaduro de la serie mieloide.',
+                refValues: 'No deben encontrarse en sangre periférica normal.',
+                clinicalSig: 'Presencia >20% en médula ósea es diagnóstica de Leucemia Mieloide Aguda (LMA).'
+            },
+            {
+                id: 'L03',
+                name: 'Linfoblasto',
+                lineage: 'Anormal - Linfoide (Blastos)',
+                image: 'https://placehold.co/400x400/D4E1E9/4A6B8D?text=Linfoblasto',
+                morphology: {
+                    size: '15-20 um',
+                    nucleus: 'Redondo, cromatina laxa, nucleolos poco visibles.',
+                    cytoplasm: 'Muy escaso, intensamente basófilo, sin gránulos.'
+                },
+                func: 'Precursor inmaduro de la serie linfoide.',
+                refValues: 'No deben encontrarse en sangre periférica normal.',
+                clinicalSig: 'Su presencia es diagnóstica de Leucemia Linfoblástica Aguda (LLA).'
+            },
+            {
+                id: 'S01',
+                name: 'Drepanocito',
+                lineage: 'Anormal - Eritroide (Morfología)',
+                image: 'https://placehold.co/400x400/FADBD8/C0392B?text=Drepanocito',
+                morphology: {
+                    size: 'Variable',
+                    nucleus: 'Anucleado.',
+                    cytoplasm: 'Eritrocito alargado, en forma de hoz, sin palidez central.'
+                },
+                func: 'Forma patológica del eritrocito en la Anemia Falciforme.',
+                refValues: 'No presentes en sangre normal.',
+                clinicalSig: 'Patognomónico de la Anemia de Células Falciformes.'
+            },
+            {
+                id: 'S02',
+                name: 'Dacriocito',
+                lineage: 'Anormal - Eritroide (Morfología)',
+                image: 'https://placehold.co/400x400/FADBD8/C0392B?text=Dacriocito',
+                morphology: {
+                    size: 'Variable',
+                    nucleus: 'Anucleado.',
+                    cytoplasm: 'Eritrocito con forma de lágrima o pera.'
+                },
+                func: 'N/A',
+                refValues: 'No presentes en sangre normal.',
+                clinicalSig: 'Típico de Mielofibrosis, mieloptisis (infiltración medular) y talasemias.'
+            },
+            {
+                id: 'S03',
+                name: 'Esquistocito',
+                lineage: 'Anormal - Eritroide (Morfología)',
+                image: 'https://placehold.co/400x400/FADBD8/C0392B?text=Esquistocito',
+                morphology: {
+                    size: 'Fragmentos',
+                    nucleus: 'Anucleado.',
+                    cytoplasm: 'Fragmentos de eritrocitos de formas irregulares (triángulos, cascos).'
+                },
+                func: 'N/A',
+                refValues: 'No presentes en sangre normal.',
+                clinicalSig: 'Hallazgo clave en Anemias Hemolíticas Microangiopáticas (PTT, SHU, CID).'
+            },
+            {
+                id: 'S04',
+                name: 'Dianocito (Codocito)',
+                lineage: 'Anormal - Eritroide (Morfología)',
+                image: 'https://placehold.co/400x400/FADBD8/C0392B?text=Dianocito',
+                morphology: {
+                    size: 'Variable',
+                    nucleus: 'Anucleado.',
+                    cytoplasm: 'Eritrocito con aspecto de diana por una acumulación central de hemoglobina.'
+                },
+                func: 'N/A',
+                refValues: 'No presentes en sangre normal.',
+                clinicalSig: 'Aparecen en Talasemias, hemoglobinopatías, hepatopatías y posts-esplenectomía.'
+            },
+            {
+                id: 'S05',
+                name: 'Esferocito',
+                lineage: 'Anormal - Eritroide (Morfología)',
+                image: 'https://placehold.co/400x400/FADBD8/C0392B?text=Esferocito',
+                morphology: {
+                    size: 'Más pequeño',
+                    nucleus: 'Anucleado.',
+                    cytoplasm: 'Eritrocito pequeño, esférico, denso (hipercromo) y sin palidez central.'
+                },
+                func: 'N/A',
+                refValues: 'No presentes en sangre normal.',
+                clinicalSig: 'Característico de la Esferocitosis Hereditaria y Anemia Hemolítica Autoinmune.'
+            },
+            {
+                id: 'L04',
+                name: 'Tricoleucocito',
+                lineage: 'Anormal - Linfoide (Linfoma)',
+                image: 'https://placehold.co/400x400/D4E1E9/4A6B8D?text=Tricoleucocito',
+                morphology: {
+                    size: '10-15 um',
+                    nucleus: 'Redondo u ovalado, cromatina de aspecto esponjoso.',
+                    cytoplasm: 'Moderado, azul pálido, con proyecciones citoplasmáticas finas características ("pelos").'
+                },
+                func: 'N/A',
+                refValues: 'No presentes en sangre normal.',
+                clinicalSig: 'Célula característica de la Leucemia de Células Peludas (Tricoleucemia).'
+            }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const grid = document.getElementById('cellGrid');
+            const searchInput = document.getElementById('searchInput');
+            const modal = document.getElementById('cellModal');
+            const noResultsDiv = document.getElementById('noResults');
+            const filterButtonsContainer = document.getElementById('filterButtons');
+            
+            // New Game View elements
+            const dexView = document.getElementById('dexView');
+            const gameView = document.getElementById('gameView');
+            const navDex = document.getElementById('navDex');
+            const navBattle = document.getElementById('navBattle');
+
+            let correctAnswer = null;
+            let score = 0;
+
+            // --- NAVIGATION LOGIC ---
+            navDex.addEventListener('click', () => {
+                showView('dex');
+            });
+
+            navBattle.addEventListener('click', () => {
+                showView('battle');
+            });
+
+            function showView(viewName) {
+                if (viewName === 'dex') {
+                    dexView.classList.remove('hidden');
+                    gameView.classList.add('hidden');
+                    navDex.classList.add('active');
+                    navDex.classList.remove('bg-gray-700', 'text-gray-300');
+                    navBattle.classList.remove('active');
+                    navBattle.classList.add('bg-gray-700', 'text-gray-300');
+                    applyFilters();
+                } else { // 'battle'
+                    dexView.classList.add('hidden');
+                    gameView.classList.remove('hidden');
+                    navDex.classList.remove('active');
+                    navDex.classList.add('bg-gray-700', 'text-gray-300');
+                    navBattle.classList.add('active');
+                    navBattle.classList.remove('bg-gray-700', 'text-gray-300');
+                    showStartGame();
+                }
+            }
+
+            // --- GAME LOGIC ---
+            function showStartGame() {
+                gameView.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full">
+                        <h2 class="text-4xl text-yellow-300 mb-4">HemoBattle</h2>
+                        <p class="text-xl mb-8">¡Identifica la célula salvaje para capturarla!</p>
+                        <button id="startGameBtn" class="px-8 py-4 text-2xl bg-green-500 hover:bg-green-600 rounded-lg border-2 border-green-700 transition transform hover:scale-105">
+                            ¡Comenzar Batalla!
+                        </button>
+                    </div>
+                `;
+                document.getElementById('startGameBtn').addEventListener('click', startGame);
+            }
+
+            function startGame() {
+                score = 0;
+                nextEncounter();
+            }
+
+            function nextEncounter() {
+                correctAnswer = cellData[Math.floor(Math.random() * cellData.length)];
+                
+                let options = [correctAnswer];
+                while (options.length < 4) {
+                    const randomCell = cellData[Math.floor(Math.random() * cellData.length)];
+                    if (!options.find(opt => opt.id === randomCell.id)) {
+                        options.push(randomCell);
+                    }
+                }
+                
+                // Shuffle options
+                for (let i = options.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [options[i], options[j]] = [options[j], options[i]];
+                }
+
+                gameView.innerHTML = `
+                    <div class="w-full flex justify-between items-center px-4">
+                        <h2 class="text-3xl text-yellow-300">¿Qué Célula Es?</h2>
+                        <div id="score" class="text-2xl text-green-300">Puntos: ${score}</div>
+                    </div>
+                    <div class="my-4">
+                        <img src="${correctAnswer.image}" alt="Célula misteriosa" class="h-48 w-48 sm:h-64 sm:w-64 object-cover rounded-lg border-4 border-gray-900 bg-gray-800">
+                        <p id="encounterText" class="text-2xl text-cyan-400 mt-4">¡Una célula salvaje apareció!</p>
+                    </div>
+                    <div id="answerOptions" class="grid grid-cols-2 gap-3 w-full max-w-lg">
+                        ${options.map(opt => `<button class="answer-btn text-lg p-3 rounded-lg" data-name="${opt.name}">${opt.name}</button>`).join('')}
+                    </div>
+                    <div id="resultContainer" class="h-16 mt-4"></div>
+                `;
+
+                document.querySelectorAll('.answer-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => checkAnswer(e.target));
+                });
+            }
+
+            function checkAnswer(selectedButton) {
+                document.querySelectorAll('.answer-btn').forEach(btn => btn.disabled = true);
+                const selectedName = selectedButton.dataset.name;
+                const resultContainer = document.getElementById('resultContainer');
+                const encounterText = document.getElementById('encounterText');
+
+                if (selectedName === correctAnswer.name) {
+                    score += 10;
+                    document.getElementById('score').innerText = `Puntos: ${score}`;
+                    selectedButton.classList.add('correct');
+                    encounterText.textContent = `¡Correcto! Era un ${correctAnswer.name}.`;
+                    encounterText.classList.remove('text-cyan-400');
+                    encounterText.classList.add('text-green-400');
+                } else {
+                    selectedButton.classList.add('incorrect');
+                    document.querySelector(`.answer-btn[data-name="${correctAnswer.name}"]`).classList.add('correct');
+                    encounterText.textContent = `¡Incorrecto! La célula era un ${correctAnswer.name}.`;
+                    encounterText.classList.remove('text-cyan-400');
+                    encounterText.classList.add('text-red-400');
+                }
+
+                resultContainer.innerHTML = `
+                    <button id="nextBtn" class="px-6 py-2 text-xl bg-blue-500 hover:bg-blue-600 rounded-lg border-2 border-blue-700 transition">Siguiente</button>
+                `;
+                document.getElementById('nextBtn').addEventListener('click', nextEncounter);
+            }
+
+
+            // --- DEX LOGIC ---
+            function renderCells(cellsToRender) {
+                const activeFilterBtn = document.querySelector('.filter-btn.active');
+                const filterTerm = activeFilterBtn ? activeFilterBtn.dataset.filter : 'Todos';
+
+                grid.innerHTML = '';
+                noResultsDiv.classList.toggle('hidden', cellsToRender.length > 0);
+                grid.classList.toggle('hidden', cellsToRender.length === 0);
+
+                grid.className = 'pr-2 overflow-y-auto flex-grow';
+
+                if (filterTerm === 'Todos') {
+                    grid.classList.add('flex', 'flex-col', 'gap-3');
+                    cellsToRender.forEach(cell => {
+                        const listItem = document.createElement('div');
+                        listItem.className = 'cell-card rounded-lg transform transition-transform duration-300 cursor-pointer p-2 flex items-center gap-4 hover:scale-[1.02]';
+                        listItem.innerHTML = `
+                            <img class="w-16 h-16 object-cover rounded-md bg-gray-800 flex-shrink-0" src="${cell.image}" alt="${cell.name}">
+                            <div class="text-left overflow-hidden">
+                                <h3 class="font-semibold text-2xl leading-tight text-yellow-300 truncate">${cell.name}</h3>
+                                <p class="text-base text-cyan-300 truncate">${cell.lineage}</p>
+                                <p class="text-sm text-gray-400 truncate">${cell.clinicalSig}</p>
+                            </div>
+                        `;
+                        listItem.addEventListener('click', () => showModal(cell));
+                        grid.appendChild(listItem);
+                    });
+                } else {
+                    grid.classList.add('grid', 'grid-cols-2', 'sm:grid-cols-3', 'md:grid-cols-4', 'lg:grid-cols-5', 'gap-4');
+                    cellsToRender.forEach(cell => {
+                        const card = document.createElement('div');
+                        card.className = 'cell-card rounded-lg overflow-hidden transform transition-transform duration-300 cursor-pointer p-2 text-center flex flex-col justify-between';
+                        card.innerHTML = `
+                            <div>
+                                <img class="w-full h-20 sm:h-28 object-cover rounded-md bg-gray-800 mx-auto" src="${cell.image}" alt="${cell.name}">
+                            </div>
+                            <div class="pt-2">
+                                <h3 class="font-semibold text-xl leading-tight text-yellow-300">${cell.name}</h3>
+                                <p class="text-sm text-gray-400">${cell.lineage}</p>
+                            </div>
+                        `;
+                        card.addEventListener('click', () => showModal(cell));
+                        grid.appendChild(card);
+                    });
+                }
+            }
+
+            function renderFilterButtons() {
+                const filterCategories = [
+                    'Todos', 
+                    'Normal - Mieloide', 'Normal - Linfoide', 'Normal - Eritroide', 'Normal - Megacariocítica',
+                    'Anormal - Mieloide', 'Anormal - Linfoide', 'Anormal - Eritroide'
+                ];
+                filterButtonsContainer.innerHTML = filterCategories.map(cat => `
+                    <button class="filter-btn px-2 py-1 rounded-md transition ${cat === 'Todos' ? 'active' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}" data-filter="${cat}">
+                        ${cat.replace(' - ', ' ')}
+                    </button>
+                `).join('');
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const currentActive = document.querySelector('.filter-btn.active');
+                        if (currentActive) {
+                            currentActive.classList.remove('active');
+                            currentActive.classList.add('bg-gray-700', 'text-gray-300');
+                        }
+                        btn.classList.add('active');
+                        btn.classList.remove('bg-gray-700', 'text-gray-300');
+                        applyFilters();
+                    });
+                });
+            }
+
+            function showModal(cell) {
+                modal.innerHTML = `
+                <div class="modal-screen rounded-lg w-full max-w-4xl h-[90vh] max-h-[600px] p-4 text-base sm:text-lg text-green-300 flex flex-col">
+                    <div class="flex justify-between items-start mb-2 sm:mb-4 flex-shrink-0">
+                        <h2 class="text-3xl sm:text-4xl md:text-5xl text-yellow-300 tracking-wider">${cell.name}</h2>
+                        <button id="closeModal" class="text-3xl text-red-400 hover:text-red-200 transition">&times;</button>
+                    </div>
+                    <div class="flex-grow overflow-y-auto pr-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="flex flex-col items-center">
+                            <img class="w-full max-w-[250px] md:max-w-xs rounded-lg shadow-lg border-4 border-gray-900" src="${cell.image}" alt="${cell.name}">
+                            <p class="mt-4 text-xl sm:text-2xl text-cyan-300">${cell.lineage}</p>
+                        </div>
+                        <div class="space-y-2 sm:space-y-3">
+                            <div>
+                                <h4 class="font-bold text-xl sm:text-2xl text-white underline">MORFOLOGÍA:</h4>
+                                <p><span class="text-yellow-300">> TAMAÑO:</span> ${cell.morphology.size}</p>
+                                <p><span class="text-yellow-300">> NÚCLEO:</span> ${cell.morphology.nucleus}</p>
+                                <p><span class="text-yellow-300">> CITOPLASMA:</span> ${cell.morphology.cytoplasm}</p>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-xl sm:text-2xl text-white underline">FUNCIÓN:</h4>
+                                <p>${cell.func}</p>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-xl sm:text-2xl text-white underline">VALORES REF:</h4>
+                                <p>${cell.refValues}</p>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-xl sm:text-2xl text-white underline">SIGNIFICANCIA CLÍNICA:</h4>
+                                <p>${cell.clinicalSig}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                `;
+                modal.classList.remove('hidden');
+                document.getElementById('closeModal').addEventListener('click', hideModal);
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) hideModal();
+                });
+            }
+
+            function hideModal() {
+                modal.classList.add('hidden');
+            }
+            
+            function applyFilters() {
+                const searchTerm = searchInput.value.toLowerCase();
+                const activeFilterBtn = document.querySelector('.filter-btn.active');
+                if (!activeFilterBtn) { renderCells([]); return; }
+                const filterTerm = activeFilterBtn.dataset.filter;
+                let filteredCells = cellData.filter(cell => {
+                    const nameMatch = cell.name.toLowerCase().includes(searchTerm);
+                    const lineageMatch = filterTerm === 'Todos' || cell.lineage.startsWith(filterTerm);
+                    return nameMatch && lineageMatch;
+                });
+                renderCells(filteredCells);
+            }
+
+            // --- INITIALIZATION ---
+            searchInput.addEventListener('input', applyFilters);
+            renderFilterButtons();
+            showView('dex'); // Start on the Dex view
+        });
+    </script>
+</body>
+</html>
+
